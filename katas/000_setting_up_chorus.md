@@ -27,8 +27,8 @@ This is because you will access your application with a browser on your machine 
 Run these steps:
 
 ```
-docker cp ./solr/security.json solr1:/security.json
-docker exec solr1 solr zk cp /security.json zk:security.json -z zoo1:2181
+docker compose cp ./solr/security.json solr1:/security.json
+docker compose exec -T solr1 solr zk cp /security.json zk:security.json -z zoo1:2181
 
 (cd solr/configsets/ecommerce/conf && zip -r - *) > ./solr/configsets/ecommerce.zip
 curl  --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce"
@@ -137,7 +137,7 @@ We'll start with Quepid and then move on to RRE.
 First we need to create the database for Quepid:
 
 ```sh
-docker compose run --rm quepid bin/rake db:setup
+docker compose run --rm quepid bin/rake db:prepare
 ```
 
 We also need to create you an account with Administrator permissions:
@@ -146,7 +146,7 @@ We also need to create you an account with Administrator permissions:
 docker compose run quepid bundle exec thor user:create -a admin@choruselectronics.com "Chorus Admin" password
 ```
 
-Visit Quepid at http://localhost:3000 and log in with the email and password you just set up.
+Visit Quepid at http://localhost:3001 and log in with the email and password you just set up.
 
 Go through the initial case setup process.  Quepid will walk you through setting up a `Movie Cases` case via a Wizard interface, and then show you some of the key features of Quepid's UI.  I know you want to skip the tour of Quepid interface, however there is a lot of interactivity in the UI, so it's worth going through the tutorial to get acquainted!
 

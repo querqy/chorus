@@ -82,12 +82,13 @@ fi
 
 if ! $local_deploy; then
   echo -e "${MAJOR}Updating configuration files for online deploy${RESET}"
-  sed -i.bu 's/localhost:3000/chorus.dev.o19s.com:3000/g'  ./keycloak/realm-config/chorus-realm.json
+  sed -i.bu 's/localhost:3001/chorus.dev.o19s.com:3000/g'  ./keycloak/realm-config/chorus-realm.json
   sed -i.bu 's/localhost:8983/chorus.dev.o19s.com:8983/g'  ./keycloak/realm-config/chorus-realm.json
   sed -i.bu 's/keycloak:9080/chorus.dev.o19s.com:9080/g'  ./keycloak/wait-for-keycloak.sh
   sed -i.bu 's/localhost:8983/chorus.dev.o19s.com:8983/g'  ./solr/wait-for-solr-cluster.sh
   sed -i.bu 's/localhost:8983/chorus.dev.o19s.com:8983/g'  ./solr/wait-for-zk-200.sh
   sed -i.bu 's/keycloak:9080/chorus.dev.o19s.com:9080/g'  ./solr/security.json
+  sed -i.bu 's/3001:3000/3000:3000/g'  ./docker-compose.yml
   sed -i.bu 's/keycloak:9080/chorus.dev.o19s.com:9080/g'  ./docker-compose.yml
 fi
 
@@ -112,7 +113,7 @@ echo -e "${MAJOR}Waiting for Solr cluster to start up and all three nodes to be 
 
 log_major "Setting up security in solr"
 log_minor "copying security.json into image"
-docker cp ./solr/security.json solr1:/security.json
+docker compose cp ./solr/security.json solr1:/security.json
 
 if $local_deploy; then
   ./keycloak/check-for-host-configuration.sh
@@ -122,7 +123,7 @@ log_minor "waiting for Keycloak to be available"
 ./keycloak/wait-for-keycloak.sh
 
 log_minor "uploading security.json to zookeeper"
-docker exec solr1 solr zk cp /security.json zk:security.json -z zoo1:2181
+docker compose exec -T solr1 solr zk cp /security.json zk:security.json -z zoo1:2181
 
 log_minor "waiting for security.json to be available to all Solr nodes"
 ./solr/wait-for-zk-200.sh
@@ -288,7 +289,7 @@ if $offline_lab; then
   log_major "Setting up Quepid"
   ./mysql/wait-for-mysql.sh
 
-  docker compose run --rm quepid bundle exec bin/rake db:setup
+  docker compose run --rm quepid bundle exec bin/rake db:prepare
   docker compose run quepid bundle exec thor user:create -a admin@choruselectronics.com "Chorus Admin" password
   log_minor "Setting up Chorus Baseline Relevance case"
   if $local_deploy; then
@@ -298,12 +299,12 @@ if $offline_lab; then
   fi
   docker compose run quepid bundle exec thor case:create "Chorus Baseline Relevance" solr ${solr_collection_url} JSONP "id:id, title:title, thumb:img_500x500, name, brand, product_type" "q=#\$query##&useParams=visible_products,querqy_algo" nDCG@10 admin@choruselectronics.com
 
-  docker cp ./katas/Broad_Query_Set_rated.csv quepid:/rails/Broad_Query_Set_rated.csv
+  docker compose cp ./katas/Broad_Query_Set_rated.csv quepid:/rails/Broad_Query_Set_rated.csv
 
   sleep 5
   docker compose start quepid
   
-  docker exec quepid bundle exec thor ratings:import 1 /rails/Broad_Query_Set_rated.csv #>> /dev/null
+  docker compose exec -T quepid bundle exec thor ratings:import 1 /rails/Broad_Query_Set_rated.csv #>> /dev/null
 
 
 fi

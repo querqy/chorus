@@ -81,7 +81,7 @@ by specifying it via the `useParams` parameter in the `/blacklight` request hand
 
 ## Using ParamSets with Quepid
 
-Go ahead and set up a new case in Quepid, http://localhost:3000.   Log in as `admin@choruselectronics.com` with
+Go ahead and set up a new case in Quepid, http://localhost:3001.   Log in as `admin@choruselectronics.com` with
 the password `password`.  Create a new case with the name `Algo Comparisons` and then point it at
 our Solr:
 
