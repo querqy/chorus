@@ -130,9 +130,10 @@ log_minor "waiting for security.json to be available to all Solr nodes"
 log_major "Packaging ecommerce configset."
 (cd solr/configsets/ecommerce/conf && zip -r - *) > ./solr/configsets/ecommerce.zip
 log_minor "posting ecommerce.zip configset"
-curl  --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce"
+response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce")
+check_solr_response "$response" "Uploading ecommerce configset"
 log_major "Creating ecommerce collection."
-curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Content-Type: application/json' -d'
+response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Content-Type: application/json' -d'
   {
     "name": "ecommerce",
     "config": "ecommerce",
@@ -140,7 +141,8 @@ curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Con
     "replicationFactor": 1,
     "waitForFinalState": true
   }
-'
+')
+check_solr_response "$response" "Creating ecommerce collection"
 
 if $vector_search; then
   # Populating product data for vector search
