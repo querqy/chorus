@@ -13,6 +13,8 @@ class CatalogController < ApplicationController
 
     config.show.document_actions.delete(:bookmark)
 
+    config.advanced_search.enabled = false
+
     # Adds the Querqy REDIRECT handling and the product type pills above the search results
     config.index.search_header_component = SearchHeaderComponent
 
