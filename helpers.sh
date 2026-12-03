@@ -14,6 +14,67 @@ RESET='\033[0m' # No Color
 BOLD_GREEN='\033[1;32m['$PROGRAM_NAME'] '
 BOLD_RED='\033[1;31m['$PROGRAM_NAME'] '
 
+# Each script owns its response files. Files also preserve results when exe
+# runs in a pipeline subshell; child scripts get their own response directory.
+CHORUS_RESPONSE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/chorus-response.XXXXXX")
+CHORUS_RESPONSE_OWNER_SUBSHELL=$BASH_SUBSHELL
+RES="$CHORUS_RESPONSE_DIR/body"
+trap '[ "$BASH_SUBSHELL" != "$CHORUS_RESPONSE_OWNER_SUBSHELL" ] || rm -rf "$CHORUS_RESPONSE_DIR"' EXIT
+
+# Keep curl commands copyable at call sites. Transport options live here;
+# verification stays explicit so callers can name failures or retry polls.
+function exe() {
+    [ "${1:-}" = curl ] || log_red "exe expects a curl command."
+    shift
+    local argument
+    local output_args=(--output "$RES")
+    for argument in "$@"; do
+        case "$argument" in
+            -o|--output|--output=*|-o?*) output_args=() ;;
+        esac
+    done
+    : > "$RES"
+    printf '1' > "$CHORUS_RESPONSE_DIR/exit"
+    if command curl --silent --show-error --fail-with-body \
+        --connect-timeout "${CURL_CONNECT_TIMEOUT:-5}" --max-time "${CURL_TIMEOUT:-600}" \
+        "${output_args[@]}" --write-out '%{http_code}' "$@" > "$CHORUS_RESPONSE_DIR/http"; then
+        printf '0' > "$CHORUS_RESPONSE_DIR/exit"
+    else
+        printf '%s' "$?" > "$CHORUS_RESPONSE_DIR/exit"
+    fi
+    if [ -s "$RES" ]; then
+        jq . "$RES" 2>/dev/null || cat "$RES"
+    fi
+    # A failed request must reach its named verify call, even under set -e.
+    return 0
+}
+
+function response_ok() {
+    [ -f "$CHORUS_RESPONSE_DIR/exit" ] || return 1
+    [ "$(cat "$CHORUS_RESPONSE_DIR/exit")" = 0 ] || return 1
+    case "$(cat "$CHORUS_RESPONSE_DIR/http")" in
+        2[0-9][0-9]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+function verify_response() {
+    if ! response_ok; then
+        [ ! -s "$RES" ] || cat "$RES" >&2
+        log_red "$1 failed (curl exit $(cat "$CHORUS_RESPONSE_DIR/exit"), HTTP $(cat "$CHORUS_RESPONSE_DIR/http"))." >&2
+    fi
+}
+
+function verify_solr_response() {
+    verify_response "$1"
+    check_solr_response "$(cat "$RES")" "$1"
+}
+
+function read_response() {
+    response_ok && [ -s "$RES" ] || return 1
+    jq -er "$1" "$RES"
+}
+
 function prerequisite_is_available() {
     COMMAND="command -v $1"
     if [ -x "$($COMMAND)" ]; then

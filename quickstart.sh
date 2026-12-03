@@ -130,10 +130,12 @@ log_minor "waiting for security.json to be available to all Solr nodes"
 log_major "Packaging ecommerce configset."
 (cd solr/configsets/ecommerce/conf && zip -r - *) > ./solr/configsets/ecommerce.zip
 log_minor "posting ecommerce.zip configset"
-response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce")
-check_solr_response "$response" "Uploading ecommerce configset"
+exe \
+curl --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce"
+verify_solr_response "Uploading ecommerce configset"
 log_major "Creating ecommerce collection."
-response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Content-Type: application/json' -d'
+exe \
+curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Content-Type: application/json' -d'
   {
     "name": "ecommerce",
     "config": "ecommerce",
@@ -141,8 +143,8 @@ response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X POST http
     "replicationFactor": 1,
     "waitForFinalState": true
   }
-')
-check_solr_response "$response" "Creating ecommerce collection"
+'
+verify_solr_response "Creating ecommerce collection"
 
 if $vector_search; then
   # Populating product data for vector search
@@ -152,25 +154,32 @@ else
   # Populating product data for non-vector search
   if [ ! -f ./solr/data/icecat-products-150k-20200809.tar.gz ]; then
     log_major "Downloading the sample product data."
-    curl --progress-bar -o ./solr/data/icecat-products-150k-20200809.tar.gz -k https://querqy.org/datasets/icecat/icecat-products-150k-20200809.tar.gz
+    exe \
+    curl -o ./solr/data/icecat-products-150k-20200809.tar.gz -k https://querqy.org/datasets/icecat/icecat-products-150k-20200809.tar.gz
+    verify_response "Downloading product data"
   fi
   log_major "Populating products, please give it a few minutes!"
-  response=$(tar xzf ./solr/data/icecat-products-150k-20200809.tar.gz --to-stdout | curl --user solr:SolrRocks 'http://localhost:8983/solr/ecommerce/update?commit=true' --data-binary @- -H 'Content-type:application/json')
-  check_solr_response "$response" "Populating products"
+  exe \
+  curl --user solr:SolrRocks 'http://localhost:8983/solr/ecommerce/update?commit=true' --data-binary @- -H 'Content-type:application/json' \
+    < <(tar xzf ./solr/data/icecat-products-150k-20200809.tar.gz --to-stdout)
+  verify_solr_response "Populating products"
 fi
 
 if $vector_search; then
   # Models that Solr's language-models module uses to vectorise queries, served by the embeddings service
   log_major "Uploading the text to vector models."
-  response=$(curl --user solr:SolrRocks -X PUT http://localhost:8983/solr/ecommerce/schema/text-to-vector-model-store -H 'Content-type:application/json' --data-binary @./solr/text-to-vector-models.json)
-  check_solr_response "$response" "Uploading the text to vector models"
+  exe \
+  curl --user solr:SolrRocks -X PUT http://localhost:8983/solr/ecommerce/schema/text-to-vector-model-store -H 'Content-type:application/json' --data-binary @./solr/text-to-vector-models.json
+  verify_solr_response "Uploading the text to vector models"
   # The other replicas only read the model store when they are (re)loaded
-  response=$(curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections/ecommerce/reload -H 'Content-Type: application/json' -d '{}')
-  check_solr_response "$response" "Reloading the ecommerce collection"
+  exe \
+  curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections/ecommerce/reload -H 'Content-Type: application/json' -d '{}'
+  verify_solr_response "Reloading the ecommerce collection"
 fi
 
 
 log_major "Defining relevancy algorithms using ParamSets."
+exe \
 curl --user solr:SolrRocks -X POST http://localhost:8983/solr/ecommerce/config/params -H 'Content-type:application/json'  -d '{
   "set": {
     "visible_products":{
@@ -255,15 +264,24 @@ curl --user solr:SolrRocks -X POST http://localhost:8983/solr/ecommerce/config/p
     }
   },
 }'
-
-
+verify_solr_response "Defining relevancy algorithms"
 
 if $active_search_management; then
   log_major "Setting up SMUI"
-  SOLR_INDEX_ID=`curl -S -X PUT -H "Content-Type: application/json" -d '{"name":"ecommerce", "description":"Chorus Webshop"}' http://localhost:9000/api/v1/solr-index | jq -r .returnId`
-  curl -S -X PUT -H "Content-Type: application/json" -d '{"name":"product_type"}' http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field
-  curl -S -X PUT -H "Content-Type: application/json" -d '{"name":"title"}' http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field
-  curl -S -X PUT -H "Content-Type: application/json" -d '{"name":"brand"}' http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field
+  exe \
+  curl -X PUT -H "Content-Type: application/json" -d '{"name":"ecommerce", "description":"Chorus Webshop"}' http://localhost:9000/api/v1/solr-index
+  verify_response "Creating SMUI index"
+  SOLR_INDEX_ID=$(read_response '.returnId')
+
+  exe \
+  curl -X PUT -H "Content-Type: application/json" -d '{"name":"product_type"}' "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
+  verify_response "Adding SMUI product type field"
+  exe \
+  curl -X PUT -H "Content-Type: application/json" -d '{"name":"title"}' "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
+  verify_response "Adding SMUI title field"
+  exe \
+  curl -X PUT -H "Content-Type: application/json" -d '{"name":"brand"}' "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
+  verify_response "Adding SMUI brand field"
 fi
 
 if $offline_lab; then
@@ -292,9 +310,16 @@ fi
 
 if $observability; then
   log_major "Setting up Grafana"
-  curl -u admin:password -S -X POST -H "Content-Type: application/json" -d '{"email":"admin@choruselectronics.com", "name":"Chorus Admin", "role":"admin", "login":"admin@choruselectronics.com", "password":"password", "theme":"light"}' http://localhost:9091/api/admin/users
-  curl -u admin:password -S -X PUT -H "Content-Type: application/json" -d '{"isGrafanaAdmin": true}' http://localhost:9091/api/admin/users/2/permissions
-  curl -u admin:password -S -X POST -H "Content-Type: application/json" http://localhost:9091/api/users/2/using/1
+  exe \
+  curl -u admin:password -X POST -H "Content-Type: application/json" -d '{"email":"admin@choruselectronics.com", "name":"Chorus Admin", "role":"admin", "login":"admin@choruselectronics.com", "password":"password", "theme":"light"}' http://localhost:9091/api/admin/users
+  verify_response "Creating Grafana user"
+  GRAFANA_USER_ID=$(read_response '.id')
+  exe \
+  curl -u admin:password -X PUT -H "Content-Type: application/json" -d '{"isGrafanaAdmin": true}' "http://localhost:9091/api/admin/users/${GRAFANA_USER_ID}/permissions"
+  verify_response "Granting Grafana administrator permissions"
+  exe \
+  curl -u admin:password -X POST -H "Content-Type: application/json" "http://localhost:9091/api/users/${GRAFANA_USER_ID}/using/1"
+  verify_response "Selecting Grafana organization"
 fi
 
 if $vector_search; then

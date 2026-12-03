@@ -1,12 +1,16 @@
 #!/bin/bash
+source "$(dirname "$0")/../helpers.sh"
 set -e
+export CURL_TIMEOUT=10
 deadline=$((SECONDS + ${SOLR_WAIT_TIMEOUT:-300}))
-until curl --silent --show-error --fail --connect-timeout 2 --max-time 10 \
-    --user solr:SolrRocks 'http://localhost:8983/solr/admin/collections?action=CLUSTERSTATUS' \
-    | jq -e '.cluster.live_nodes | length == 3' >/dev/null; do
+while true; do
+    exe >/dev/null \
+    curl --user solr:SolrRocks 'http://localhost:8983/solr/admin/collections?action=CLUSTERSTATUS'
+    if response_ok && [ "$(read_response '.cluster.live_nodes | length')" = 3 ]; then
+        break
+    fi
     if (( SECONDS >= deadline )); then
-        echo "Timed out waiting for three live Solr nodes." >&2
-        exit 1
+        log_red "Timed out waiting for three live Solr nodes."
     fi
     printf '.'
     sleep 5
