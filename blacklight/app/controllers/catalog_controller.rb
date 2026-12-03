@@ -4,10 +4,12 @@ class CatalogController < ApplicationController
   include Blacklight::Catalog
 
   configure_blacklight do |config|
-    config.view.gallery(document_component: Blacklight::Gallery::DocumentComponent, icon: Blacklight::Gallery::Icons::GalleryComponent)
-    # config.view.gallery.classes = 'row-cols-2 row-cols-md-3'
-    config.view.masonry(document_component: Blacklight::Gallery::DocumentComponent, icon: Blacklight::Gallery::Icons::MasonryComponent)
-    config.view.slideshow(document_component: Blacklight::Gallery::SlideshowComponent, icon: Blacklight::Gallery::Icons::SlideshowComponent)
+    config.view.delete(:list)
+    config.view.gallery(
+      document_component: Blacklight::Gallery::DocumentComponent,
+      icon: Blacklight::Gallery::Icons::GalleryComponent,
+      default: true
+    )
     # Set the gallery view to have four columns instead of three.
     config.view.gallery.classes = 'row-cols-3 row-cols-md-4'
 
@@ -71,6 +73,7 @@ class CatalogController < ApplicationController
     #config.show.display_type_field = 'format'
     #config.show.thumbnail_field = 'thumbnail_path_ss'
     config.show.thumbnail_field = 'img_500x500'
+    config.show.document_thumbnail_component = Blacklight::Document::ThumbnailComponent
 
     # solr fields that will be treated as facets by the blacklight application
     #   The ordering of the field names is the order of the display
