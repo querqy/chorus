@@ -321,6 +321,19 @@ if $observability; then
   exe \
   curl -u admin:password -X POST -H "Content-Type: application/json" "http://localhost:9091/api/users/${GRAFANA_USER_ID}/using/1"
   verify_response "Selecting Grafana organization"
+
+  # Star the provisioned dashboards so both demo logins see them on Grafana's homepage.
+  exe \
+  curl -u admin:password 'http://localhost:9091/api/search?type=dash-db'
+  verify_response "Finding Grafana dashboards"
+  GRAFANA_DASHBOARD_IDS=$(read_response '.[].id')
+  for GRAFANA_LOGIN in admin admin@choruselectronics.com; do
+    for GRAFANA_DASHBOARD_ID in $GRAFANA_DASHBOARD_IDS; do
+      exe \
+      curl -u "${GRAFANA_LOGIN}:password" -X POST "http://localhost:9091/api/user/stars/dashboard/${GRAFANA_DASHBOARD_ID}"
+      verify_response "Starring Grafana dashboard ${GRAFANA_DASHBOARD_ID} for ${GRAFANA_LOGIN}"
+    done
+  done
 fi
 
 if $vector_search; then

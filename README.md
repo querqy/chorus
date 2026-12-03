@@ -115,6 +115,9 @@ To include the observability features, run:
 ./quickstart.sh --with-observability
 ```
 
+Quickstart stars the provisioned Grafana dashboards for both `admin` and
+`admin@choruselectronics.com`, so they appear on the Grafana homepage.
+
 To see what is happening in the Chorus stack you can tail the logs for all the components via:
 ```
 docker compose logs -tf
