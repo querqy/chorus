@@ -13,6 +13,7 @@ offline_lab=false
 observability=false
 local_deploy=true
 vector_search=false
+pull_replicas=false
 active_search_management=false
 shutdown=false
 
@@ -39,6 +40,10 @@ do
       vector_search=true
       log_major "Configuring Chorus with vector search services enabled"
       ;;
+    --with-pull-replicas)
+      pull_replicas=true
+      log_major "Using NRT leaders and embedded ZooKeeper on solr1, PULL replicas on solr2 and solr3"
+      ;;
     --with-active-search-management | -active)
       active_search_management=true
       log_major "Configuring Chorus with active search management enabled"
@@ -50,6 +55,17 @@ do
   esac
   shift
 done
+
+compose=(docker compose)
+zk_host=zoo1:2181
+if $pull_replicas; then
+  if ! $local_deploy; then
+    log_red "--with-pull-replicas is a local demo topology and cannot be combined with --online-deployment."
+  fi
+  compose+=(-f docker-compose.yml -f docker-compose.pull.yml)
+  zk_host=solr1:9983
+  source solr/pull-replicas.sh
+fi
 
 # Function check_prerequisites makes sure that you have curl, jq, docker, and zip installed. See helpers.sh for details.
 check_prerequisites
@@ -91,7 +107,11 @@ if ! $local_deploy; then
   sed -i.bu 's/keycloak:9080/chorus.dev.o19s.com:9080/g'  ./docker-compose.yml
 fi
 
-docker compose down -t 30 -v
+if $pull_replicas; then
+  "${compose[@]}" down -t 30 -v --remove-orphans
+else
+  "${compose[@]}" down -t 30 -v
+fi
 if $shutdown; then
   exit
 fi
@@ -99,13 +119,13 @@ fi
 if $active_search_management; then  
   # need to start MySQL and verify it is up and running before starting SMUI.
   #log_major "Starting MySQL first to ensure fully available prior to starting SMUI."
-  docker compose up -d mysql  
+  "${compose[@]}" up -d mysql
   ./mysql/wait-for-mysql.sh
   services="${services} smui"
   
 fi
 
-docker compose up -d --build ${services}
+"${compose[@]}" up -d --build ${services}
 
 echo -e "${MAJOR}Waiting for Solr cluster to start up and all three nodes to be online.${RESET}"
 ./solr/wait-for-solr-cluster.sh # Wait for all three Solr nodes to be online
@@ -122,7 +142,7 @@ log_minor "waiting for Keycloak to be available"
 ./keycloak/wait-for-keycloak.sh
 
 log_minor "uploading security.json to zookeeper"
-docker exec solr1 solr zk cp /security.json zk:security.json -z zoo1:2181
+docker exec solr1 solr zk cp /security.json zk:security.json -z "$zk_host"
 
 log_minor "waiting for security.json to be available to all Solr nodes"
 ./solr/wait-for-zk-200.sh
@@ -130,9 +150,13 @@ log_minor "waiting for security.json to be available to all Solr nodes"
 log_major "Packaging ecommerce configset."
 (cd solr/configsets/ecommerce/conf && zip -r - *) > ./solr/configsets/ecommerce.zip
 log_minor "posting ecommerce.zip configset"
-curl  --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce"
+response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X PUT --header "Content-Type:application/octet-stream" --data-binary @./solr/configsets/ecommerce.zip "http://localhost:8983/api/configsets/ecommerce")
+check_solr_response "$response" "Uploading ecommerce configset"
 log_major "Creating ecommerce collection."
-curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Content-Type: application/json' -d'
+if $pull_replicas; then
+  create_pull_collection
+else
+  response=$(curl --fail-with-body --show-error --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Content-Type: application/json' -d'
   {
     "name": "ecommerce",
     "config": "ecommerce",
@@ -140,7 +164,9 @@ curl --user solr:SolrRocks -X POST http://localhost:8983/api/collections -H 'Con
     "replicationFactor": 1,
     "waitForFinalState": true
   }
-'
+')
+  check_solr_response "$response" "Creating ecommerce collection"
+fi
 
 if $vector_search; then
   # Populating product data for vector search
@@ -268,20 +294,20 @@ if $offline_lab; then
   log_major "Setting up Quepid"
   ./mysql/wait-for-mysql.sh
 
-  docker compose run --rm quepid bundle exec bin/rake db:setup
-  docker compose run quepid bundle exec thor user:create -a admin@choruselectronics.com "Chorus Admin" password
+  "${compose[@]}" run --rm quepid bundle exec bin/rake db:setup
+  "${compose[@]}" run quepid bundle exec thor user:create -a admin@choruselectronics.com "Chorus Admin" password
   log_minor "Setting up Chorus Baseline Relevance case"
   if $local_deploy; then
     solr_collection_url=http://localhost:8983/solr/ecommerce/select
   else
     solr_collection_url=http://chorus.dev.o19s.com:8983/solr/ecommerce/select
   fi
-  docker compose run quepid bundle exec thor case:create "Chorus Baseline Relevance" solr ${solr_collection_url} JSONP "id:id, title:title, thumb:img_500x500, name, brand, product_type" "q=#\$query##&useParams=visible_products,querqy_algo" nDCG@10 admin@choruselectronics.com
+  "${compose[@]}" run quepid bundle exec thor case:create "Chorus Baseline Relevance" solr ${solr_collection_url} JSONP "id:id, title:title, thumb:img_500x500, name, brand, product_type" "q=#\$query##&useParams=visible_products,querqy_algo" nDCG@10 admin@choruselectronics.com
 
   docker cp ./katas/Broad_Query_Set_rated.csv quepid:/rails/Broad_Query_Set_rated.csv
 
   sleep 5
-  docker compose start quepid
+  "${compose[@]}" start quepid
   
   docker exec quepid bundle exec thor ratings:import 1 /rails/Broad_Query_Set_rated.csv #>> /dev/null
 
@@ -297,8 +323,13 @@ fi
 
 if $vector_search; then
   log_major "Setting up Embeddings service"
-  docker compose up -d --build embeddings
+  "${compose[@]}" up -d --build embeddings
   ./embeddings/wait-for-api.sh
+fi
+
+if $pull_replicas; then
+  log_major "Waiting for all PULL replicas to catch up with their NRT leaders."
+  wait_for_pull_replicas
 fi
 
 log_awesome "Chorus is now running!"

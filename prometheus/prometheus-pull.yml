@@ -1,0 +1,21 @@
+# The embedded ZooKeeper has no separate Prometheus exporter.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: solr
+    metrics_path: /solr/admin/metrics
+    basic_auth:
+      username: solr
+      password: SolrRocks
+    static_configs:
+      - targets: ['solr1:8983', 'solr2:8983', 'solr3:8983']
+
+  - job_name: blacklight
+    static_configs:
+      - targets: ['blacklight:9394']

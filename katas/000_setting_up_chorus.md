@@ -4,6 +4,20 @@
 
 We use a Docker Compose based environment to manage firing up all the components of the Chorus stack, but then have you go through loading the data and configuring the components.
 
+For the alternative local topology with NRT leaders on solr1, embedded
+ZooKeeper on the same node, and PULL replicas on solr2 and solr3, use the
+automated setup instead of the manual steps below:
+
+```sh
+./quickstart.sh --with-pull-replicas
+# To load vector documents and enable query embedding models as well:
+./quickstart.sh --with-pull-replicas --with-vector-search
+```
+
+See the [PULL setup instructions](../README.md#useful-commands-for-chorus) for
+ports, replication behavior, restart/shutdown commands, and limitations. The
+manual collection and ZooKeeper commands below describe the default topology.
+
 Open up a terminal window and run:
 
 ```sh

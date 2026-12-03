@@ -1,0 +1,48 @@
+# Local/demo topology. Use together with docker-compose.yml (Compose 2.24.4+).
+services:
+  solr1:
+    environment:
+      ZK_HOST: ""
+      SOLR_HOST_ADVERTISE: solr1
+      SOLR_ZOOKEEPER_EMBEDDED_HOST: 0.0.0.0
+    depends_on: !override
+      - keycloak
+    volumes:
+      - pull-solr1:/var/solr
+
+  solr2:
+    environment:
+      ZK_HOST: solr1:9983
+      SOLR_HOST_ADVERTISE: solr2
+    depends_on: !override
+      - solr1
+      - keycloak
+    volumes:
+      - pull-solr2:/var/solr
+
+  solr3:
+    environment:
+      ZK_HOST: solr1:9983
+      SOLR_HOST_ADVERTISE: solr3
+    depends_on: !override
+      - solr1
+      - keycloak
+    volumes:
+      - pull-solr3:/var/solr
+
+  # Inactive unless explicitly enabled; no Solr node depends on these services.
+  zoo1:
+    profiles: [external-zookeeper]
+  zoo2:
+    profiles: [external-zookeeper]
+  zoo3:
+    profiles: [external-zookeeper]
+
+  prometheus:
+    volumes:
+      - ./prometheus/prometheus-pull.yml:/etc/prometheus/prometheus.yml:ro
+
+volumes:
+  pull-solr1:
+  pull-solr2:
+  pull-solr3:

@@ -94,6 +94,7 @@ function display_help_message() {
     echo -e "Use the option --with-observability | -obs to include Grafana, Prometheus, and Solr Exporter services in Chorus."
     echo -e "Use the option --with-active-search-management | -active to include Active Search Management via SMUI in Chorus."    
     echo -e "Use the option --with-vector-search | -vector to include Vector Search services in Chorus."
+    echo -e "Use the option --with-pull-replicas to run NRT leaders and embedded ZooKeeper on solr1, with PULL replicas on solr2 and solr3 (local demo)."
     echo -e "Use the option --shutdown | -s to shutdown and remove the Docker containers and data."
     echo -e "Use the option --online-deployment | -online to update configuration to run on chorus.dev.o19s.com environment."
 }
