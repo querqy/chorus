@@ -95,6 +95,49 @@ The quickstart command will launch a Solr cluster, load the configsets and produ
 ./quickstart.sh
 ```
 
+For a local/demo setup with one indexing node and two PULL replica nodes, run:
+
+```sh
+./quickstart.sh --with-pull-replicas
+# Or include the vector dataset and query embedding models:
+./quickstart.sh --with-pull-replicas --with-vector-search
+```
+
+This variant requires Docker Compose 2.24.4 or newer. It keeps the two-shard
+`ecommerce` collection and places both NRT leaders on `solr1` (localhost:8983).
+`solr2` (localhost:8984) and `solr3` (localhost:8985) each host a PULL replica
+of each shard: six replicas across three Solr nodes. Solr1 also runs embedded
+ZooKeeper at `solr1:9983` inside Docker, replacing the three separate ZooKeeper
+containers. Port 9983 is for coordination; both product loaders send documents
+to Solr's HTTP endpoint on port 8983.
+
+PULL replicas fetch committed index files. The normal and vector loaders
+already hard-commit each batch; later updates also need a hard commit (a soft
+commit alone will not reach the PULL replicas). Quickstart waits for all four
+PULL replicas to become active and match their shard leader's document count.
+
+Embedded ZooKeeper is for development/demo use. Solr1 is a single point of
+failure for indexing and coordination, and PULL replicas cannot become leaders.
+Ordinary restarts preserve Solr and ZooKeeper data in named volumes:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.pull.yml restart solr1
+```
+
+Use the same quickstart flag to tear down this variant:
+
+```sh
+./quickstart.sh --with-pull-replicas --shutdown
+```
+
+Like the existing quickstart, starting or shutting down this variant removes
+the current Chorus containers and data before proceeding. For subsequent
+Compose commands, include both `-f docker-compose.yml -f docker-compose.pull.yml`.
+`docker compose up` alone starts services; use quickstart to also initialize
+the collection and load data. The default quickstart retains the external
+ZooKeeper ensemble and its current replica layout. The PULL variant can be
+combined with the local optional services, but not `--online-deployment`.
+
 Interested in dense vectors?  Make sure Docker has at least 10 GB of RAM and then run:
 
 ```
