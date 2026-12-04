@@ -40,17 +40,19 @@ We host a complete demonstration environment online for you to play with, see li
 * "Chorus Electronics" store runs at http://localhost:4000  |  http://chorus.dev.o19s.com:4000
 * Solr runs at http://localhost:8983 |  http://chorus.dev.o19s.com:8983
 * SMUI runs at http://localhost:9000 |  http://chorus.dev.o19s.com:9000
-* Quepid runs at http://localhost:3000 |  http://chorus.dev.o19s.com:3000
+* Quepid runs at http://localhost:3001 |  http://chorus.dev.o19s.com:3000
 * Keycloak runs at http://keycloak:9080 |  http://chorus.dev.o19s.com:9080
 * Prometheus runs at http://localhost:9090 |  http://chorus.dev.o19s.com:9090
 * Grafana runs at http://localhost:9091 |  http://chorus.dev.o19s.com:9091
 * Jaeger runs at http://localhost:16686 |  http://chorus.dev.o19s.com:16686
 * Embeddings runs at http://localhost:8000/docs |  http://chorus.dev.o19s.com:8000/docs
 
+Chorus uses Compose project names for its containers, such as `chorus-quepid-1`, `chorus-keycloak-1`, and `chorus-mysql-1`. Its Quepid UI uses port `3001` so a standalone Quepid on port `3000` can run alongside it.
+
 Relevant username and passwords are listed in [TECHNICAL_DETAILS.md](TECHNICAL_DETAILS.md#accounts-setup) file.
 
 Working with macOS?   Pop open all the tuning related web pages with one terminal command:
-> open http://localhost:4000 http://localhost:8983 http://localhost:9000 http://localhost:3000
+> open http://localhost:4000 http://localhost:8983 http://localhost:9000 http://localhost:3001
 
 
 # 5 Minutes to Run Chorus!
@@ -112,6 +114,9 @@ To include the observability features, run:
 ```
 ./quickstart.sh --with-observability
 ```
+
+Quickstart stars the provisioned Grafana dashboards for both `admin` and
+`admin@choruselectronics.com`, so they appear on the Grafana homepage.
 
 To see what is happening in the Chorus stack you can tail the logs for all the components via:
 ```

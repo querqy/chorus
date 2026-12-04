@@ -13,3 +13,15 @@
 @import url('blacklight_gallery/gallery.css');
 @import url('blacklight_gallery/masonry.css');
 @import url('blacklight_gallery/slideshow.css');
+
+.navbar-logo {
+  --bl-logo-image: url("chorus-logo.png");
+  --bl-logo-width: 150px;
+  --bl-logo-height: 90px;
+  background-size: contain;
+}
+
+.blacklight-catalog-show .document-thumbnail img {
+  max-width: 100%;
+  height: auto;
+}

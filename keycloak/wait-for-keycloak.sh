@@ -1,6 +1,12 @@
-DOT='\033[0;37m.\033[0m'
-ERROR='\033[0;31m[QUICKSTART] '
-RESET='\033[0m' # No Color
+#!/bin/bash
+source "$(dirname "$0")/../helpers.sh"
+set -e
+export CURL_TIMEOUT=10
 
-while [[ "$(curl -s 'http://keycloak:9080/realms/chorus' | jq '.realm')" != '"chorus"' ]]; do printf ${DOT}; sleep 5; done
-echo ""
+function keycloak_realm_ready() {
+    exe \
+    curl 'http://keycloak:9080/realms/chorus'
+    [ "$(read_response '.realm')" = chorus ]
+}
+
+wait_until "${KEYCLOAK_WAIT_TIMEOUT:-300}" "Timed out waiting for Keycloak realm chorus." keycloak_realm_ready
