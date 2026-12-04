@@ -75,6 +75,23 @@ function read_response() {
     jq -er "$1" "$RES"
 }
 
+# Poll a check command every 5 seconds until it succeeds, or stop after the timeout.
+# The check runs quietly; its last error output is shown only if the wait times out.
+# Usage: wait_until <timeout seconds> <timeout message> <command...>
+function wait_until() {
+    local deadline=$((SECONDS + $1)) message=$2
+    shift 2
+    until "$@" >/dev/null 2>"$CHORUS_RESPONSE_DIR/wait-error"; do
+        if (( SECONDS >= deadline )); then
+            cat "$CHORUS_RESPONSE_DIR/wait-error" >&2
+            log_red "$message"
+        fi
+        printf '.'
+        sleep 5
+    done
+    echo
+}
+
 function prerequisite_is_available() {
     COMMAND="command -v $1"
     if [ -x "$($COMMAND)" ]; then

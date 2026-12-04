@@ -9,10 +9,7 @@
                                           response: @response,
                                           view_config: conf) %>
   <% end %>
-<% end %>
-
-<% unless has_search_parameters? %>
-  <%= render 'home' %>
-<% else %>
   <%= render 'search_results' %>
+<% else %>
+  <%= render 'home' %>
 <% end %>

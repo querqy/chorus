@@ -274,15 +274,11 @@ if $active_search_management; then
   verify_response "Creating SMUI index"
   SOLR_INDEX_ID=$(read_response '.returnId')
 
-  exe \
-  curl -X PUT -H "Content-Type: application/json" -d '{"name":"product_type"}' "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
-  verify_response "Adding SMUI product type field"
-  exe \
-  curl -X PUT -H "Content-Type: application/json" -d '{"name":"title"}' "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
-  verify_response "Adding SMUI title field"
-  exe \
-  curl -X PUT -H "Content-Type: application/json" -d '{"name":"brand"}' "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
-  verify_response "Adding SMUI brand field"
+  for SMUI_FIELD in product_type title brand; do
+    exe \
+    curl -X PUT -H "Content-Type: application/json" -d "{\"name\":\"${SMUI_FIELD}\"}" "http://localhost:9000/api/v1/${SOLR_INDEX_ID}/suggested-solr-field"
+    verify_response "Adding SMUI ${SMUI_FIELD} field"
+  done
 fi
 
 if $offline_lab; then
@@ -304,7 +300,7 @@ if $offline_lab; then
   sleep 5
   docker compose start quepid
   
-  docker compose exec -T quepid bundle exec thor ratings:import 1 /rails/Broad_Query_Set_rated.csv #>> /dev/null
+  docker compose exec -T quepid bundle exec thor ratings:import 1 /rails/Broad_Query_Set_rated.csv
 
 
 fi

@@ -2,17 +2,11 @@
 source "$(dirname "$0")/../helpers.sh"
 set -e
 export CURL_TIMEOUT=10
-deadline=$((SECONDS + ${SOLR_WAIT_TIMEOUT:-300}))
-while true; do
-    exe >/dev/null \
+
+function solr_security_ready() {
+    exe \
     curl --user solr:SolrRocks 'http://localhost:8983/solr/admin/zookeeper?path=/security.json&detail=true'
-    if response_ok; then
-        break
-    fi
-    if (( SECONDS >= deadline )); then
-        log_red "Timed out waiting for Solr's ZooKeeper security configuration."
-    fi
-    printf '.'
-    sleep 5
-done
-echo
+    response_ok
+}
+
+wait_until "${SOLR_WAIT_TIMEOUT:-300}" "Timed out waiting for Solr's ZooKeeper security configuration." solr_security_ready
